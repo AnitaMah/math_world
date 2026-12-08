@@ -1,5 +1,6 @@
 # Math World 🌍➗
 
+[![tests](https://github.com/AnitaMah/math_world/actions/workflows/tests.yml/badge.svg)](https://github.com/AnitaMah/math_world/actions/workflows/tests.yml)
 [![frontend](https://github.com/AnitaMah/math_world/actions/workflows/frontend.yml/badge.svg)](https://github.com/AnitaMah/math_world/actions/workflows/frontend.yml)
 
 **A gamified maths learning platform for Ukrainian school students (grades 5–6).**
@@ -47,7 +48,7 @@ Three Django apps, split by domain. `game` depends on the catalog in one directi
 | Content pipeline | PyMuPDF, OpenCV, Tesseract OCR, RapidFuzz, JSON Schema, Google Gemini API |
 | Frontend | Django templates, vanilla JavaScript (ES modules), CSS design tokens, service worker |
 | Testing | Django `TestCase` / `unittest` (650+ tests), Node `node --test`, Playwright visual tests |
-| CI | GitHub Actions: JS unit tests, UI tests and visual snapshot comparison |
+| CI | GitHub Actions: all Python tests; JS unit tests, UI tests and visual snapshot comparison |
 
 ## Getting started
 
@@ -62,11 +63,16 @@ python manage.py createsuperuser
 python manage.py runserver                              # http://127.0.0.1:8000/
 ```
 
+For production set `DEBUG=False`, a real `SECRET_KEY` and `ALLOWED_HOSTS`, otherwise the app refuses to start. Then run `python manage.py collectstatic`.
+
 Optional content pipeline: `pip install -r requirements-pipeline.txt -r requirements-llm.txt`, then install Tesseract with the Ukrainian language pack.
 
 ## Tests
 
+The full test suite also imports the PDF pipeline, so install its packages first:
+
 ```bash
+pip install -r requirements-pipeline.txt
 python manage.py test                     # backend, pipeline, schools, game
 python tools/frontend/run_tests.py        # JS + UI + visual tests (Linux/CI: make frontend-test)
 ```

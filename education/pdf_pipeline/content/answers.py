@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 from typing import Any
 
-from ..datatypes import Line, Node
+from ..datatypes import Node
 from ..layout import PageLayout
 
 # Короткий рядок-заголовок параграфа: «§ 26», «§7», «826», «856», «8512», «58», «8 34», «§ 23 ЛЕП».

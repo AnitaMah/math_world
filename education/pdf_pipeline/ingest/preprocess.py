@@ -19,7 +19,7 @@ from typing import Any
 import cv2
 import numpy as np
 
-from ..cache import load_json, load_json_or_none, save_json, short_hash
+from ..cache import load_json_or_none, save_json, short_hash
 from ..datatypes import BBox, PageImage
 
 Image = np.ndarray

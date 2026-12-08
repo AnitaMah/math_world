@@ -37,6 +37,19 @@ DEBUG = str(config('DEBUG', default='True')).lower() in ('1', 'true', 'yes')
 
 ALLOWED_HOSTS = [h.strip() for h in str(config('ALLOWED_HOSTS', default='')).split(',') if h.strip()]
 
+if not DEBUG:
+    # Продакшн: не стартуємо з публічним запасним ключем і без хостів.
+    from django.core.exceptions import ImproperlyConfigured
+    if SECRET_KEY.startswith('django-insecure-'):
+        raise ImproperlyConfigured("Set a real SECRET_KEY in .env when DEBUG=False.")
+    if not ALLOWED_HOSTS:
+        raise ImproperlyConfigured("Set ALLOWED_HOSTS in .env when DEBUG=False.")
+    # Cookie лише через HTTPS. SSL-redirect/HSTS вмикаються явно в .env, бо залежать від проксі.
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_SSL_REDIRECT = str(config('SECURE_SSL_REDIRECT', default='False')).lower() in ('1', 'true', 'yes')
+    SECURE_HSTS_SECONDS = int(config('SECURE_HSTS_SECONDS', default='0'))
+
 
 
 # Application definition
@@ -138,6 +151,7 @@ STATIC_URL = 'static/'
 STATICFILES_DIRS = [
     BASE_DIR / "static",
 ]
+STATIC_ROOT = BASE_DIR / "staticfiles"   # для collectstatic у продакшні
 
 
 # ---------------------------------------------------------

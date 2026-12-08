@@ -1,0 +1,33 @@
+name: tests
+
+# Усі Python-тести (бекенд, PDF-пайплайн, school, game) на кожен push і PR.
+# Тести, яким потрібні справжні PDF підручників, пропускаються автоматично.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  django:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-pipeline.txt
+
+      - name: Install Tesseract OCR (Ukrainian)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-ukr
+
+      - run: pip install -r requirements.txt -r requirements-pipeline.txt
+
+      - run: python manage.py check
+      - run: python manage.py makemigrations --check --dry-run
+      - run: python manage.py test

@@ -11,7 +11,7 @@ from django.db import transaction
 from django.db.models import Prefetch
 from django.utils import timezone
 
-from education.models import Answer, Exercise, Item, Paragraph, SubExercise
+from education.models import Answer, Exercise, Item, SubExercise
 from education.services import answers_equal, expected_answer
 
 from .models import DIFFICULTY_POINTS, Attempt, LessonProgress, Player

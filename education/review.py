@@ -9,7 +9,7 @@ from collections import Counter
 
 from django.db import transaction
 
-from .models import Answer, Exercise, ManualEdit, SubExercise, Textbook
+from .models import Answer, Exercise, ManualEdit, SubExercise
 
 KINDS = ("exercise", "subexercise")
 

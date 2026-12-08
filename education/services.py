@@ -8,7 +8,7 @@ import re
 from dataclasses import dataclass
 from decimal import Decimal
 
-from django.db.models import Count, Prefetch, Q, QuerySet
+from django.db.models import Count, Prefetch, QuerySet
 
 from .models import Answer, ContentBlock, Exercise, Item, Paragraph, SubExercise, parse_answer_number
 

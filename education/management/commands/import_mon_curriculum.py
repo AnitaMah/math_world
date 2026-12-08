@@ -17,7 +17,7 @@ https://osvita.ua, бо mon.gov.ua блокує автоматизоване з�
 """
 import hashlib
 
-from django.core.management.base import BaseCommand, CommandError
+from django.core.management.base import BaseCommand
 from django.db import transaction
 
 from education.management.mon_content import grade5, grade6

@@ -18,7 +18,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 
-from ..datatypes import BBox, Line, Word
+from ..datatypes import Line, Word
 
 # --------------------------------------------------------------------------- таблиці
 
