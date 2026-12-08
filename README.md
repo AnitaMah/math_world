@@ -1,81 +1,53 @@
 # Math World 🌍➗
 
-**A gamified math learning platform for Ukrainian school students (grades 5–6).**
-Lessons from real school textbooks are turned into an interactive map of islands: every lesson is a
-stop on the path, every exercise is checked automatically, and students collect points, stars and streaks.
+[![frontend](https://github.com/AnitaMah/math_world/actions/workflows/frontend.yml/badge.svg)](https://github.com/AnitaMah/math_world/actions/workflows/frontend.yml)
+
+**A gamified maths learning platform for Ukrainian school students (grades 5–6).**
+Lessons from real school textbooks become an interactive map of islands. Each lesson is a stop on the path, every exercise is checked automatically, and students collect points, stars and streaks.
 
 > 🇩🇪 **Kurz auf Deutsch:** Lernplattform für Mathematik (Klassen 5–6, ukrainischer Lehrplan) mit
 > Spielmechanik. Backend in Django, eigene PDF-Pipeline (OCR + Vision-LLM), die Schulbücher in
 > strukturierte Aufgaben mit automatischer Antwortprüfung umwandelt, JSON-API, Schulverwaltung mit
 > Verifizierung und Rollen, über 650 automatisierte Tests.
 
-![World screen](docs/frontend/baseline/world-desktop-linux.png)
+| World | Grade map | Lesson |
+|---|---|---|
+| ![World](docs/frontend/baseline/world-desktop-linux.png) | ![Map](docs/frontend/baseline/map-desktop-linux.png) | ![Lesson](docs/frontend/baseline/play-desktop-linux.png) |
 
 ## Features
 
-- **Learning map & game** – grade → section → paragraph → lesson, points by difficulty, stars, daily streak,
-  guest play via session or user account.
-- **Automatic answer checking** – numeric answers incl. decimals with comma, fractions and mixed numbers
-  (`3,5`, `3/4`, `2 1/3`); free-text solutions can be checked by an LLM with a daily limit.
-- **PDF → structured content pipeline** – page rendering, preprocessing (OpenCV), OCR (Tesseract),
-  layout & structure detection, difficulty markers, exercises with sub-items, answers and figures;
-  a Vision-LLM (Gemini) fixes low-confidence text. Results are validated against a JSON schema and
-  imported idempotently (SHA-256 per textbook, import journal, automatic DB backup before import).
-- **Human review workflow** – staff page `/review/` with an audit log of manual edits that can be
-  exported and re-applied to a fresh database.
-- **Schools & roles** – schools register with their official number (ЄДЕБО code / Schulnummer),
-  a platform admin verifies them, and a *verified* school manages its own teachers (details below).
-- **JSON API** without DRF – consistent error format, rate limiting on answer checks,
-  answers are never exposed by GET endpoints.
+- **Learning map & game**: grade → section → paragraph → lesson; points by difficulty, stars and a daily streak. Students can play as a guest (session) or with an account.
+- **Automatic answer checking**: numbers including decimal commas, fractions and mixed numbers (`3,5`, `3/4`, `2 1/3`). Free-text solutions can be checked by an LLM, with a daily limit.
+- **PDF → structured content pipeline**: OpenCV preprocessing, Tesseract OCR, layout and structure detection, difficulty markers, exercises with sub-items, answers and figures. A Vision-LLM (Gemini) fixes low-confidence text. Output is validated against a JSON schema and imported idempotently (SHA-256 per textbook, import journal, automatic DB backup before each import).
+- **Human review workflow**: a staff page at `/review/` with an audit log of manual edits. The log can be exported and re-applied to a fresh database.
+- **Schools & roles**: schools register with their official number. A platform admin verifies them, and a verified school then manages its own teachers. See [docs/schools.md](docs/schools.md).
+- **JSON API without DRF**: one consistent error format, rate limiting on answer checks, and answers are never exposed by GET endpoints.
+
+## Architecture
+
+```
+ Textbook PDF ──► pdf_pipeline ──► JSON (schema-validated) ──► importers ──► SQLite / PostgreSQL
+                  OCR · layout ·                                                   │
+                  Vision-LLM fix                                                   ▼
+                                       Django apps:  education (catalog, review, API)
+                                                     game      (progress, points, streaks)
+                                                     schools   (schools, roles, staff)
+                                                           │
+                                                           ▼
+                                  Templates + vanilla JS (ES modules) — no build step
+```
+
+Three Django apps, split by domain. `game` depends on the catalog in one direction only, and `schools` has no foreign key into it at all. The reasoning is in [docs/backend/DECISIONS.md](docs/backend/DECISIONS.md).
 
 ## Tech stack
 
 | Area | Tools |
 |---|---|
-| Backend | Python 3, Django 5.2, SQLite (PostgreSQL-ready via Django ORM) |
+| Backend | Python 3, Django 5.2, SQLite (PostgreSQL-ready through the Django ORM) |
 | Content pipeline | PyMuPDF, OpenCV, Tesseract OCR, RapidFuzz, JSON Schema, Google Gemini API |
-| Frontend | Django templates, vanilla JavaScript (ES modules), CSS design tokens, no build step |
+| Frontend | Django templates, vanilla JavaScript (ES modules), CSS design tokens, service worker |
 | Testing | Django `TestCase` / `unittest` (650+ tests), Node `node --test`, Playwright visual tests |
-
-## Schools: verification and staff management
-
-```
-register school (any logged-in user)  ──►  status = pending, registrant = school admin
-                     │
-      platform admin (superuser) verifies in Django admin
-                     ▼
-status = verified  ──►  school admin adds / removes its teachers on its own
-                     │
-      admin revokes verification  ──►  rights are lost immediately (checked live)
-```
-
-Data model (`schools/models.py` – its own Django app, since schools/classes have no foreign key
-into the curriculum catalog at all):
-
-- `School` – name, country (`UA` / `DE`), official number (unique per country), status
-  (`pending` / `verified` / `rejected`), who verified it and when.
-  A database **check constraint** guarantees that a verified school always has a verification date.
-- `SchoolMembership` – user ↔ school with role `school_admin` or `teacher`, who added them;
-  unique per (school, user).
-
-Business rules live in one place, `schools/services.py`, and are used by both the admin and the API:
-
-| Action | Who |
-|---|---|
-| Register a school | any logged-in user |
-| Verify / reject / revoke | platform admin only |
-| Add / remove teachers | admin of a **verified** school, or platform admin |
-| Remove a school admin | platform admin only |
-
-API:
-
-```
-GET    /api/schools/mine/                  my schools, role, can_manage_staff
-POST   /api/schools/                       {"name", "country", "official_number", "city"} → 201 pending
-GET    /api/schools/<id>/staff/            staff list (members of the school only)
-POST   /api/schools/<id>/staff/            {"username"} → 201 | 403 not verified | 409 already member
-DELETE /api/schools/<id>/staff/<user_id>/  → 204
-```
+| CI | GitHub Actions: JS unit tests, UI tests and visual snapshot comparison |
 
 ## Getting started
 
@@ -87,49 +59,58 @@ pip install -r requirements.txt
 cp .env.example .env                                    # then set SECRET_KEY
 python manage.py migrate
 python manage.py createsuperuser
-python manage.py runserver
+python manage.py runserver                              # http://127.0.0.1:8000/
 ```
 
-Optional – content pipeline: `pip install -r requirements-pipeline.txt -r requirements-llm.txt`
-and install Tesseract with the Ukrainian language pack.
+Optional content pipeline: `pip install -r requirements-pipeline.txt -r requirements-llm.txt`, then install Tesseract with the Ukrainian language pack.
 
 ## Tests
 
 ```bash
-python manage.py test                          # backend + pipeline + schools + game
-cd tools/frontend && npm install && npm test   # JavaScript unit tests
+python manage.py test                     # backend, pipeline, schools, game
+python tools/frontend/run_tests.py        # JS + UI + visual tests (Linux/CI: make frontend-test)
 ```
 
 Tests that need a real textbook PDF or Tesseract are skipped automatically when those are not available.
 
 ## Project structure
 
-Three Django apps, split by domain (`docs/backend/DECISIONS.md` has the full reasoning):
+```
+education/            curriculum catalog + PDF import + review (the core app)
+  models.py            textbooks, sections, exercises, content blocks
+  api/                 catalog JSON API
+  views/               UI and review views
+  services.py          answer checking
+  review.py            manual review workflow
+  pdf_pipeline/        PDF → JSON (OCR, layout, structure, vision, validation)
+  importers/           JSON → database
+  management/commands/ import, export, backup/restore, review tools
+game/                 player progress, points, stars, streaks
+schools/              schools, roles, staff management
+static/               CSS tokens, JS modules, service worker
+docs/                 documentation (see below)
+tools/frontend/       JS unit tests and Playwright visual tests
+tools/llm/            optional LLM content-generation helpers
+```
 
-```
-education/          curriculum catalog + PDF import + review (the "core" app)
-  models.py          curriculum data model (textbooks, sections, exercises, content blocks)
-  api/               catalog JSON API (views, serializers, urls)
-  views/             UI views (ui, review, context)
-  services.py, review.py   answer checking, manual review workflow
-  pdf_pipeline/      PDF → JSON pipeline (OCR, layout, structure, vision, validation)
-  importers/         JSON → database import
-  management/commands/   import, export, backup/restore, review tools
-schools/             schools, roles, classes (no FK into the catalog at all)
-  models.py, services.py, api.py, urls.py, admin.py
-game/                player progress, points, stars, streaks (depends on the catalog, one-way)
-  models.py, services.py, api.py, urls.py, serializers.py
-docs/                design decisions, plans and pipeline documentation
-tools/frontend/      JS unit tests and Playwright visual tests
-tools/llm/           optional local/cloud LLM content generation helpers
-```
+## Documentation
+
+An overview of all documents is in **[docs/README.md](docs/README.md)**. The main ones:
+
+| Topic | Document |
+|---|---|
+| Game JSON API | [docs/pdf_pipeline/API.md](docs/pdf_pipeline/API.md) |
+| Schools & roles | [docs/schools.md](docs/schools.md) |
+| PDF recognition pipeline | [docs/pdf_pipeline/GUIDE.md](docs/pdf_pipeline/GUIDE.md) |
+| Frontend (map, tests, visual baselines) | [docs/frontend/README.md](docs/frontend/README.md) |
+| Design decisions | [backend](docs/backend/DECISIONS.md) · [frontend](docs/frontend/DECISIONS.md) · [pipeline](docs/pdf_pipeline/DECISIONS.md) |
+
+Most detailed docs are written in Ukrainian.
 
 ## Copyright note
 
-The textbooks used to build the content are protected by copyright and are **not** part of this
-repository – neither the PDFs nor transcriptions of their pages, nor the database. The repository
-contains only the source code. To run the pipeline you need your own legally obtained copy of a textbook.
+The textbooks used to build the content are protected by copyright and are **not** part of this repository: no PDFs, no transcriptions of their pages and no database. The repository contains only source code. To run the pipeline you need your own legally obtained copy of a textbook.
 
 ## Author
 
-Anita Mah – [GitHub](https://github.com/AnitaMah)
+Anita Makhovyk · [github.com/AnitaMah](https://github.com/AnitaMah)
